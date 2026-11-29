@@ -1,0 +1,221 @@
+const featureStyle = document.createElement('style');
+featureStyle.textContent = `
+#khoj-add-backdrop{position:fixed;inset:0;background:#10251cb3;display:none;place-items:center;padding:18px;z-index:1100}
+#khoj-add-dialog{width:min(430px,100%);background:white;border-radius:18px;padding:24px;box-shadow:0 25px 80px #0003;position:relative}
+#khoj-add-dialog h2{font:700 21px Arial,sans-serif;color:#182821;margin:0 0 8px}
+#khoj-add-dialog p{font:13px/1.5 Arial,sans-serif;color:#718078;margin:0 0 15px}
+#khoj-add-dialog input{display:block;width:100%;border:1px solid #dfe6de;border-radius:10px;padding:12px;margin:10px 0;font-size:14px}
+#khoj-add-category{display:block;width:100%;border:1px solid #dfe6de;border-radius:10px;padding:12px;margin:10px 0;font-size:14px;background:#fff;color:#182821}
+#khoj-collection-strip{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 13px}
+#khoj-collection-strip .khoj-chip{border:1px solid #e3e8df;background:#fff;color:#65736a;border-radius:20px;padding:7px 11px;font:12px Arial,sans-serif;cursor:pointer}
+#khoj-collection-strip .khoj-chip.active{background:#eaf0e7;color:#236447;border-color:#d5e2d1;font-weight:700}
+#khoj-add-dialog button{border:0;border-radius:10px;padding:11px 14px;background:#236447;color:white;font-weight:700;cursor:pointer;margin:5px 5px 0 0}
+#khoj-add-dialog button.secondary{background:#edf2e8;color:#236447}
+#khoj-add-dialog button.close{position:absolute;right:12px;top:10px;background:transparent;color:#718078;font-size:22px;padding:3px 8px}
+#khoj-add-error{font:12px Arial,sans-serif;color:#a23b32;min-height:16px}
+`;
+document.head.appendChild(featureStyle);
+document.body.insertAdjacentHTML('beforeend', `
+<div id="khoj-add-backdrop"><section id="khoj-add-dialog" role="dialog" aria-modal="true">
+  <button class="close" id="khoj-add-close" aria-label="Close">×</button>
+  <h2 id="khoj-add-title">Save a link</h2>
+  <p id="khoj-add-description">Keep a useful page here so you can find it later.</p>
+  <form id="khoj-add-form">
+    <input id="khoj-add-name" maxlength="70" required placeholder="Name">
+    <input id="khoj-add-url" type="url" required placeholder="https://example.com">
+    <select id="khoj-add-category" aria-label="Choose a collection"></select>
+    <div id="khoj-add-error" role="status"></div>
+    <button type="submit" id="khoj-add-submit">Save link</button>
+    <button type="button" class="secondary" id="khoj-add-cancel">Cancel</button>
+  </form>
+</section></div>`);
+
+const addBackdrop = document.getElementById('khoj-add-backdrop');
+let addMode = 'link';
+const savedCards = document.getElementById('cards');
+const collectionBox = document.getElementById('collections');
+const collectionStrip = document.createElement('div');
+collectionStrip.id = 'khoj-collection-strip';
+savedCards.parentNode.insertBefore(collectionStrip, savedCards);
+const cleanLinks = links.filter(link => {
+  try { return new URL(link[1]).hostname !== 'example.com'; }
+  catch { return true; }
+});
+if (cleanLinks.length !== links.length) {
+  links = cleanLinks;
+  localStorage.setItem('kh-links', JSON.stringify(links));
+  renderLinks();
+}
+let collections;
+try { collections = JSON.parse(localStorage.getItem('kh-collections')) || ['Read later', 'Ideas', 'Learn', 'Recipes']; }
+catch { collections = ['Read later', 'Ideas', 'Learn', 'Recipes']; }
+let activeCollection = '';
+links.forEach(link => { if (!link[5]) link[5] = 'Read later'; });
+localStorage.setItem('kh-links', JSON.stringify(links));
+function renderCollections() {
+  collectionBox.replaceChildren();
+  collections.forEach((name, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.collection = name;
+    button.style.cssText = 'display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px;border-radius:9px;color:#748078;font-size:13px;cursor:pointer';
+    const dot = document.createElement('span');
+    dot.style.cssText = `width:8px;height:8px;border-radius:50%;background:${['#f1ad8d','#9dc7ad','#b8a3de','#e4c769'][index % 4]}`;
+    const text = document.createElement('span');
+    text.textContent = name;
+    button.append(dot, text);
+    collectionBox.append(button);
+  });
+  const select = document.getElementById('khoj-add-category');
+  select.replaceChildren();
+  collections.forEach(name => {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = name;
+    select.append(option);
+  });
+  select.value = activeCollection || 'Read later';
+  collectionStrip.replaceChildren();
+  const label = document.createElement('span');
+  label.textContent = 'Collections';
+  label.style.cssText = 'font-size:11px;font-weight:700;color:#718078;margin-right:3px';
+  collectionStrip.append(label);
+  const addChip = (text, value) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'khoj-chip' + (activeCollection === value ? ' active' : '');
+    chip.dataset.collection = value;
+    chip.textContent = text;
+    collectionStrip.append(chip);
+  };
+  addChip('All links', '');
+  collections.forEach(name => addChip(name, name));
+  const addButton = document.createElement('button');
+  addButton.type = 'button';
+  addButton.className = 'khoj-chip';
+  addButton.textContent = '+ New';
+  addButton.onclick = () => openAddDialog('collection');
+  collectionStrip.append(addButton);
+}
+renderCollections();
+collectionStrip.addEventListener('click', event => {
+  const button = event.target.closest('[data-collection]');
+  if (!button) return;
+  activeCollection = button.dataset.collection;
+  document.getElementById('heading').textContent = activeCollection || 'All saved links';
+  renderCollections();
+  filterSavedLinks();
+  savedCards.scrollIntoView({ behavior: 'smooth' });
+});
+collectionBox.addEventListener('click', event => {
+  const button = event.target.closest('[data-collection]');
+  if (!button) return;
+  activeCollection = button.dataset.collection;
+  document.getElementById('heading').textContent = activeCollection;
+  filterSavedLinks();
+  savedCards.scrollIntoView({ behavior: 'smooth' });
+});
+document.getElementById('all').onclick = () => {
+  activeCollection = '';
+  document.getElementById('heading').textContent = 'All saved links';
+  filterSavedLinks();
+  savedCards.scrollIntoView({ behavior: 'smooth' });
+};
+document.getElementById('newcol').onclick = () => openAddDialog('collection');
+const savedSearch = document.createElement('input');
+savedSearch.type = 'search';
+savedSearch.id = 'khoj-saved-search';
+savedSearch.placeholder = 'Find a saved link...';
+savedSearch.setAttribute('aria-label', 'Find a saved link');
+savedSearch.style.cssText = 'width:min(360px,100%);padding:11px 14px;border:1px solid #e3e8df;border-radius:11px;background:#fff;font:13px Arial,sans-serif;color:#182821;margin:0 0 14px;outline-color:#236447';
+savedCards.parentNode.insertBefore(savedSearch, savedCards);
+const noSavedMatch = document.createElement('div');
+noSavedMatch.className = 'empty';
+noSavedMatch.textContent = 'No saved links match that search.';
+noSavedMatch.hidden = true;
+savedCards.after(noSavedMatch);
+function filterSavedLinks() {
+  const query = savedSearch.value.trim().toLocaleLowerCase();
+  const cards = [...savedCards.querySelectorAll('.card')];
+  let shown = 0;
+  cards.forEach((card, index) => {
+    const category = links[index]?.[5] || 'Read later';
+    card.dataset.collection = category;
+    const matchesText = !query || (card.textContent + ' ' + card.dataset.url).toLocaleLowerCase().includes(query);
+    const matchesCollection = !activeCollection || category === activeCollection;
+    const match = matchesText && matchesCollection;
+    card.hidden = !match;
+    if (match) shown++;
+  });
+  noSavedMatch.textContent = activeCollection ? `No links in ${activeCollection} match that search.` : 'No saved links match that search.';
+  noSavedMatch.hidden = (!query && !activeCollection) || cards.length === 0 || shown > 0;
+}
+savedSearch.addEventListener('input', filterSavedLinks);
+new MutationObserver(filterSavedLinks).observe(savedCards, { childList: true });
+function openAddDialog(mode) {
+  addMode = mode;
+  const shortcut = mode === 'shortcut';
+  const collection = mode === 'collection';
+  document.getElementById('khoj-add-title').textContent = collection ? 'New collection' : shortcut ? 'Add a shortcut' : 'Save a link';
+  document.getElementById('khoj-add-description').textContent = collection
+    ? 'Give your saved links a new place.'
+    : shortcut ? 'Add a website you want to open quickly.' : 'Keep a useful page here so you can find it later.';
+  document.getElementById('khoj-add-submit').textContent = collection ? 'Create collection' : shortcut ? 'Add shortcut' : 'Save link';
+  document.getElementById('khoj-add-name').placeholder = collection ? 'Collection name' : shortcut ? 'Website name' : 'Link name';
+  document.getElementById('khoj-add-name').value = '';
+  const urlInput = document.getElementById('khoj-add-url');
+  urlInput.value = '';
+  urlInput.hidden = collection;
+  urlInput.required = !collection;
+  document.getElementById('khoj-add-category').hidden = shortcut || collection;
+  renderCollections();
+  document.getElementById('khoj-add-error').textContent = '';
+  addBackdrop.style.display = 'grid';
+  document.getElementById('khoj-add-name').focus();
+}
+function closeAddDialog() { addBackdrop.style.display = 'none'; }
+document.getElementById('save').onclick = () => openAddDialog('link');
+document.getElementById('addshort').onclick = () => openAddDialog('shortcut');
+document.getElementById('khoj-add-close').onclick = closeAddDialog;
+document.getElementById('khoj-add-cancel').onclick = closeAddDialog;
+addBackdrop.addEventListener('click', event => { if (event.target === addBackdrop) closeAddDialog(); });
+document.getElementById('khoj-add-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = document.getElementById('khoj-add-name').value.trim();
+  if (addMode === 'collection') {
+    if (collections.some(item => item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      document.getElementById('khoj-add-error').textContent = 'That collection already exists.';
+      return;
+    }
+    collections.push(name.slice(0, 30));
+    localStorage.setItem('kh-collections', JSON.stringify(collections));
+    renderCollections();
+    toast('Collection added');
+    closeAddDialog();
+    return;
+  }
+  let rawUrl = document.getElementById('khoj-add-url').value.trim();
+  if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
+  let url;
+  try { url = new URL(rawUrl); } catch { return document.getElementById('khoj-add-error').textContent = 'Enter a valid website link.'; }
+  if (!['http:', 'https:'].includes(url.protocol)) return document.getElementById('khoj-add-error').textContent = 'Use a website link that starts with https://';
+  if (addMode === 'shortcut') {
+    shorts.push([name.slice(0, 25), url.href, name[0].toUpperCase()]);
+    localStorage.setItem('kh-shorts', JSON.stringify(shorts));
+    renderShorts();
+    toast('Shortcut added');
+  } else {
+    links.unshift([name, url.href, url.hostname.replace(/^www\./, '').toUpperCase(), '🔖', 'Saved just now']);
+    localStorage.setItem('kh-links', JSON.stringify(links));
+    renderLinks();
+    toast('Saved for later');
+  }
+  closeAddDialog();
+});
+document.getElementById('khoj-add-form').addEventListener('submit', () => {
+  if (addMode !== 'link' || !links.length) return;
+  links[0][5] = document.getElementById('khoj-add-category').value || 'Read later';
+  localStorage.setItem('kh-links', JSON.stringify(links));
+  renderLinks();
+  filterSavedLinks();
+});
