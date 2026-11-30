@@ -13,6 +13,9 @@ featureStyle.textContent = `
 #khoj-add-dialog button.secondary{background:#edf2e8;color:#236447}
 #khoj-add-dialog button.close{position:absolute;right:12px;top:10px;background:transparent;color:#718078;font-size:22px;padding:3px 8px}
 #khoj-add-error{font:12px Arial,sans-serif;color:#a23b32;min-height:16px}
+#khoj-backup-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+#khoj-backup-tools button{border:1px solid #e3e8df;border-radius:10px;background:#fff;color:#236447;padding:9px 12px;font:12px Arial,sans-serif;cursor:pointer}
+#khoj-backup-note{font:11px Arial,sans-serif;color:#89948d}
 `;
 document.head.appendChild(featureStyle);
 document.body.insertAdjacentHTML('beforeend', `
@@ -129,6 +132,95 @@ savedSearch.placeholder = 'Find a saved link...';
 savedSearch.setAttribute('aria-label', 'Find a saved link');
 savedSearch.style.cssText = 'width:min(360px,100%);padding:11px 14px;border:1px solid #e3e8df;border-radius:11px;background:#fff;font:13px Arial,sans-serif;color:#182821;margin:0 0 14px;outline-color:#236447';
 savedCards.parentNode.insertBefore(savedSearch, savedCards);
+const backupTools = document.createElement('div');
+backupTools.id = 'khoj-backup-tools';
+const exportButton = document.createElement('button');
+exportButton.type = 'button';
+exportButton.textContent = 'Download backup';
+const importButton = document.createElement('button');
+importButton.type = 'button';
+importButton.textContent = 'Restore from backup';
+const backupInput = document.createElement('input');
+backupInput.type = 'file';
+backupInput.accept = 'application/json,.json';
+backupInput.hidden = true;
+backupInput.setAttribute('aria-label', 'Choose a Khoj backup file');
+const backupNote = document.createElement('span');
+backupNote.id = 'khoj-backup-note';
+backupNote.textContent = 'Move saved links to another device with a backup file.';
+backupTools.append(exportButton, importButton, backupNote, backupInput);
+savedSearch.parentNode.insertBefore(backupTools, savedSearch);
+exportButton.addEventListener('click', () => {
+  const backup = {
+    app: 'Khoj',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    links,
+    shortcuts: shorts,
+    collections
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const downloadUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = 'khoj-backup.json';
+  anchor.click();
+  URL.revokeObjectURL(downloadUrl);
+  toast('Backup downloaded');
+});
+importButton.addEventListener('click', () => backupInput.click());
+function safeBackupText(value, limit) {
+  return String(value || '').replace(/[<>]/g, '').trim().slice(0, limit);
+}
+function safeBackupUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+}
+backupInput.addEventListener('change', async () => {
+  const file = backupInput.files?.[0];
+  backupInput.value = '';
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) return toast('Backup file is too large');
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'Khoj' || data.version !== 1) return toast('This is not a Khoj backup');
+    const importedLinks = (Array.isArray(data.links) ? data.links : []).slice(0, 1000).flatMap(item => {
+      if (!Array.isArray(item)) return [];
+      const title = safeBackupText(item[0], 70);
+      const url = safeBackupUrl(item[1]);
+      if (!title || !url) return [];
+      const category = safeBackupText(item[5] || 'Read later', 30) || 'Read later';
+      return [[title, url, new URL(url).hostname.replace(/^www\./, '').toUpperCase(), '🔖', 'Restored from backup', category]];
+    });
+    const importedShortcuts = (Array.isArray(data.shortcuts) ? data.shortcuts : []).slice(0, 100).flatMap(item => {
+      if (!Array.isArray(item)) return [];
+      const title = safeBackupText(item[0], 25);
+      const url = safeBackupUrl(item[1]);
+      if (!title || !url) return [];
+      return [[title, url, title[0].toUpperCase()]];
+    });
+    const importedCollections = (Array.isArray(data.collections) ? data.collections : []).slice(0, 30)
+      .map(item => safeBackupText(item, 30)).filter(Boolean);
+    const seenLinks = new Set(links.map(item => safeBackupUrl(item[1])).filter(Boolean));
+    const seenShortcuts = new Set(shorts.map(item => safeBackupUrl(item[1])).filter(Boolean));
+    for (const item of importedLinks) if (!seenLinks.has(item[1])) { links.push(item); seenLinks.add(item[1]); }
+    for (const item of importedShortcuts) if (!seenShortcuts.has(item[1])) { shorts.push(item); seenShortcuts.add(item[1]); }
+    for (const item of importedCollections) if (!collections.some(name => name.toLowerCase() === item.toLowerCase())) collections.push(item);
+    links.forEach(item => { if (!collections.includes(item[5])) item[5] = 'Read later'; });
+    localStorage.setItem('kh-links', JSON.stringify(links));
+    localStorage.setItem('kh-shorts', JSON.stringify(shorts));
+    localStorage.setItem('kh-collections', JSON.stringify(collections));
+    renderCollections();
+    renderShorts();
+    renderLinks();
+    filterSavedLinks();
+    toast('Backup restored');
+  } catch {
+    toast('Could not read that backup file');
+  }
+});
 const noSavedMatch = document.createElement('div');
 noSavedMatch.className = 'empty';
 noSavedMatch.textContent = 'No saved links match that search.';
