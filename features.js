@@ -472,3 +472,27 @@ document.getElementById('khoj-focus-reset').addEventListener('click', () => {
   focusStatus.textContent = '';
   renderFocusTime();
 });
+
+
+
+// Quick Notes are saved only in this browser on this device.
+const notesStyle = document.createElement('style');
+notesStyle.textContent = `
+#khoj-quick-notes{background:#fff;border:1px solid #ebeee8;border-radius:15px;padding:17px}
+#khoj-quick-notes textarea{display:block;width:100%;min-height:110px;resize:vertical;border:1px solid #e3e8df;border-radius:11px;padding:12px;font:13px/1.5 Arial,sans-serif;color:#182821;outline-color:#236447}
+#khoj-quick-notes-footer{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:#89948d;font:11px Arial,sans-serif}
+`;
+document.head.appendChild(notesStyle);
+const notesSection = document.createElement('section');
+notesSection.className = 'section';
+notesSection.innerHTML = '<div class="head"><div><b>Quick notes</b><small>Short study notes, saved on this device</small></div></div><div id="khoj-quick-notes"><textarea id="khoj-quick-notes-text" maxlength="1200" placeholder="Write a study reminder or a few notes..."></textarea><div id="khoj-quick-notes-footer"><span>Saved only in this browser</span><span id="khoj-quick-notes-count">0 / 1200</span></div></div>';
+focusSection.after(notesSection);
+const notesInput = document.getElementById('khoj-quick-notes-text');
+const notesCount = document.getElementById('khoj-quick-notes-count');
+try { notesInput.value = localStorage.getItem('kh-quick-notes') || ''; } catch {}
+function renderNotesCount() { notesCount.textContent = notesInput.value.length + ' / 1200'; }
+notesInput.addEventListener('input', () => {
+  try { localStorage.setItem('kh-quick-notes', notesInput.value); } catch {}
+  renderNotesCount();
+});
+renderNotesCount();
