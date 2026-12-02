@@ -391,3 +391,84 @@ document.getElementById('khoj-study-form').addEventListener('submit', event => {
   renderStudyTasks();
 });
 renderStudyTasks();
+
+
+
+// Local focus timer: no account, tracking, or network request.
+const focusStyle = document.createElement('style');
+focusStyle.textContent = `
+#khoj-focus-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;background:#183b2b;color:#f6f7f1;border-radius:18px;padding:22px}
+#khoj-focus-panel .focus-copy{max-width:340px}
+#khoj-focus-panel h2{font:700 18px Arial,sans-serif;margin:0 0 7px}
+#khoj-focus-panel p{font:12px/1.5 Arial,sans-serif;color:#d1dfd1;margin:0}
+#khoj-focus-panel .focus-controls{display:flex;flex-direction:column;align-items:center;gap:10px}
+#khoj-focus-time{font:700 34px Arial,sans-serif;letter-spacing:1px;color:#d9f079;min-width:128px;text-align:center}
+#khoj-focus-options,#khoj-focus-actions{display:flex;gap:7px}
+#khoj-focus-panel button{border:1px solid #ffffff38;border-radius:10px;background:#ffffff12;color:#f6f7f1;padding:8px 11px;font:12px Arial,sans-serif;cursor:pointer}
+#khoj-focus-panel button.active{background:#d9f079;color:#183b2b;border-color:#d9f079;font-weight:700}
+#khoj-focus-panel #khoj-focus-toggle{background:#d9f079;color:#183b2b;border-color:#d9f079;font-weight:700;min-width:84px}
+#khoj-focus-status{font-size:11px;color:#d1dfd1;min-height:13px}
+@media(max-width:540px){#khoj-focus-panel{align-items:flex-start;flex-direction:column}#khoj-focus-panel .focus-controls{width:100%}}
+`;
+document.head.appendChild(focusStyle);
+const focusSection = document.createElement('section');
+focusSection.className = 'section';
+focusSection.innerHTML = '<div id="khoj-focus-panel"><div class="focus-copy"><h2>Focus mode</h2><p>Pick a session, put distractions aside, and work on one thing at a time. The timer runs in this tab.</p></div><div class="focus-controls"><div id="khoj-focus-options"><button type="button" data-minutes="25" class="active" aria-pressed="true">25 min</button><button type="button" data-minutes="50" aria-pressed="false">50 min</button></div><div id="khoj-focus-time" role="timer" aria-live="off">25:00</div><div id="khoj-focus-actions"><button type="button" id="khoj-focus-toggle">Start</button><button type="button" id="khoj-focus-reset">Reset</button></div><div id="khoj-focus-status" role="status"></div></div></div>';
+studySection.after(focusSection);
+let focusDuration = 25 * 60;
+let focusRemaining = focusDuration;
+let focusInterval = null;
+const focusTime = document.getElementById('khoj-focus-time');
+const focusToggle = document.getElementById('khoj-focus-toggle');
+const focusStatus = document.getElementById('khoj-focus-status');
+function renderFocusTime() {
+  const minutes = Math.floor(focusRemaining / 60).toString().padStart(2, '0');
+  const seconds = (focusRemaining % 60).toString().padStart(2, '0');
+  focusTime.textContent = minutes + ':' + seconds;
+}
+document.querySelectorAll('#khoj-focus-options [data-minutes]').forEach(button => {
+  button.addEventListener('click', () => {
+    if (focusInterval) return;
+    document.querySelectorAll('#khoj-focus-options [data-minutes]').forEach(item => {
+      const active = item === button;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-pressed', String(active));
+    });
+    focusDuration = Number(button.dataset.minutes) * 60;
+    focusRemaining = focusDuration;
+    focusStatus.textContent = '';
+    renderFocusTime();
+  });
+});
+focusToggle.addEventListener('click', () => {
+  if (focusInterval) {
+    clearInterval(focusInterval);
+    focusInterval = null;
+    focusToggle.textContent = 'Resume';
+    focusStatus.textContent = 'Paused';
+    return;
+  }
+  if (focusRemaining <= 0) focusRemaining = focusDuration;
+  focusStatus.textContent = 'Stay with one task.';
+  focusToggle.textContent = 'Pause';
+  focusInterval = setInterval(() => {
+    focusRemaining -= 1;
+    renderFocusTime();
+    if (focusRemaining <= 0) {
+      clearInterval(focusInterval);
+      focusInterval = null;
+      focusRemaining = 0;
+      focusToggle.textContent = 'Start again';
+      focusStatus.textContent = 'Session complete. Nice work!';
+      renderFocusTime();
+    }
+  }, 1000);
+});
+document.getElementById('khoj-focus-reset').addEventListener('click', () => {
+  if (focusInterval) clearInterval(focusInterval);
+  focusInterval = null;
+  focusRemaining = focusDuration;
+  focusToggle.textContent = 'Start';
+  focusStatus.textContent = '';
+  renderFocusTime();
+});
