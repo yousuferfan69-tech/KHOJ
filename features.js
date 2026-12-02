@@ -526,3 +526,73 @@ nightStyle.textContent = `
 #khoj-backup-tools button{background:#102131;color:#8bf3dc;border-color:#294657}
 `;
 document.head.appendChild(nightStyle);
+
+
+// A small daily challenge that works offline and stays on this device.
+const sprintIdeas = [
+  { title: 'Review five new words', detail: 'Write each word and its meaning from today’s lesson.' },
+  { title: 'Solve three practice questions', detail: 'Choose one topic and work through three questions.' },
+  { title: 'Read one page, then recap it', detail: 'Write a one-sentence summary in your quick notes.' },
+  { title: 'Teach one idea out loud', detail: 'Explain a lesson in your own words for two minutes.' },
+  { title: 'Tidy one study link', detail: 'Save a useful learning page in your Learn collection.' },
+  { title: 'Make a tiny revision card', detail: 'Write one question on one side and its answer on the other.' },
+  { title: 'Practice one tricky problem', detail: 'Try it once, check the steps, then try it again.' }
+];
+const sprintToday = new Date();
+const sprintDateKey = [sprintToday.getFullYear(), sprintToday.getMonth() + 1, sprintToday.getDate()].join('-');
+const sprintDayNumber = Math.floor(new Date(sprintToday.getFullYear(), sprintToday.getMonth(), sprintToday.getDate()).getTime() / 86400000);
+let sprintIndex = sprintDayNumber % sprintIdeas.length;
+try {
+  if (localStorage.getItem('kh-sprint-date') === sprintDateKey) {
+    const savedIndex = Number(localStorage.getItem('kh-sprint-index'));
+    if (Number.isInteger(savedIndex) && savedIndex >= 0) sprintIndex = savedIndex % sprintIdeas.length;
+  }
+} catch {}
+const sprintSection = document.createElement('section');
+sprintSection.className = 'section khoj-sprint-section';
+sprintSection.innerHTML = '<div class="head"><div><b>Daily Study Sprint</b><small>One small challenge for today</small></div><span class="khoj-sprint-time">15 MIN</span></div><div class="khoj-sprint-card"><div class="khoj-sprint-copy"><span class="khoj-sprint-kicker">✦ &nbsp; TODAY’S MINI MISSION</span><h3 id="khoj-sprint-title"></h3><p id="khoj-sprint-detail"></p></div><div class="khoj-sprint-actions"><button type="button" id="khoj-sprint-add">+ Add to checklist</button><button type="button" class="khoj-sprint-next" id="khoj-sprint-next">↻ Another idea</button></div></div>';
+studySection.before(sprintSection);
+const sprintTitle = document.getElementById('khoj-sprint-title');
+const sprintDetail = document.getElementById('khoj-sprint-detail');
+const sprintAdd = document.getElementById('khoj-sprint-add');
+function renderSprint() {
+  const idea = sprintIdeas[sprintIndex];
+  sprintTitle.textContent = idea.title;
+  sprintDetail.textContent = idea.detail;
+  sprintAdd.textContent = studyTasks.some(task => task.text === idea.title + ' — ' + idea.detail) ? '✓ In checklist' : '+ Add to checklist';
+  try {
+    localStorage.setItem('kh-sprint-date', sprintDateKey);
+    localStorage.setItem('kh-sprint-index', String(sprintIndex));
+  } catch {}
+}
+document.getElementById('khoj-sprint-next').addEventListener('click', () => {
+  sprintIndex = (sprintIndex + 1) % sprintIdeas.length;
+  renderSprint();
+});
+sprintAdd.addEventListener('click', () => {
+  const idea = sprintIdeas[sprintIndex];
+  const taskText = idea.title + ' — ' + idea.detail;
+  if (studyTasks.some(task => task.text === taskText)) return toast('This sprint is already in your checklist');
+  if (studyTasks.length >= 100) return toast('Your checklist is full');
+  studyTasks.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: taskText, done: false });
+  saveStudyTasks();
+  renderStudyTasks();
+  renderSprint();
+  toast('Sprint added to your checklist');
+});
+const sprintStyle = document.createElement('style');
+sprintStyle.textContent = `
+.khoj-sprint-time{font-size:10px;font-weight:800;letter-spacing:1px;color:#8bf3dc;background:#153b49;border:1px solid #2d6570;padding:7px 10px;border-radius:20px}
+.khoj-sprint-card{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 24px;border:1px solid #2b6170;border-radius:19px;background:radial-gradient(ellipse at 90% 0%,#235469,#123246 55%,#102131);box-shadow:0 16px 42px #02091044}
+.khoj-sprint-copy{max-width:620px}
+.khoj-sprint-kicker{font-size:10px;font-weight:800;letter-spacing:1.2px;color:#82ead6}
+.khoj-sprint-copy h3{font-size:19px;margin:9px 0 6px;color:#f0fafc}
+.khoj-sprint-copy p{font-size:13px;line-height:1.5;margin:0;color:#afc8d0}
+.khoj-sprint-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.khoj-sprint-actions button{border:1px solid #4b7780;border-radius:10px;padding:10px 12px;background:#173c4b;color:#ddf7f1;font-size:12px;font-weight:700;cursor:pointer}
+.khoj-sprint-actions #khoj-sprint-add{background:linear-gradient(135deg,#75e7d1,#48bfd2);border-color:#75e7d1;color:#08212a}
+.khoj-sprint-actions button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+@media(max-width:650px){.khoj-sprint-card{align-items:flex-start;flex-direction:column;padding:19px}.khoj-sprint-actions{width:100%}}
+`;
+document.head.appendChild(sprintStyle);
+renderSprint();
