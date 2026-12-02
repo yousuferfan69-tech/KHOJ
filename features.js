@@ -311,3 +311,83 @@ document.getElementById('khoj-add-form').addEventListener('submit', () => {
   renderLinks();
   filterSavedLinks();
 });
+
+
+
+// Simple private study checklist stored only in this browser.
+const studyStyle = document.createElement('style');
+studyStyle.textContent = `
+#khoj-study-checklist{background:#fff;border:1px solid #ebeee8;border-radius:15px;padding:18px}
+#khoj-study-form{display:flex;gap:8px;margin:12px 0}
+#khoj-study-input{flex:1;min-width:0;border:1px solid #e3e8df;border-radius:10px;padding:11px 12px;font:13px Arial,sans-serif}
+#khoj-study-form button{border:0;border-radius:10px;background:#236447;color:#fff;padding:10px 14px;font-weight:bold;cursor:pointer}
+#khoj-study-list{list-style:none;margin:0;padding:0}
+.khoj-study-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid #f0f2ed}
+.khoj-study-row input{accent-color:#236447}
+.khoj-study-row span{flex:1;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.khoj-study-row.done span{text-decoration:line-through;color:#98a29b}
+.khoj-study-remove{border:0;background:none;color:#89948d;cursor:pointer;font-size:16px}
+#khoj-study-progress{display:block;color:#89948d;font-size:11px;margin:0 0 7px}
+#khoj-study-empty{padding:14px 4px;color:#89948d;font-size:12px}
+@media(max-width:540px){#khoj-study-form button{padding:10px}}
+`;
+document.head.appendChild(studyStyle);
+const studySection = document.createElement('section');
+studySection.className = 'section';
+studySection.innerHTML = '<div class="head"><div><b>Study checklist</b><small>Keep today’s next steps here</small></div></div><div id="khoj-study-checklist"><form id="khoj-study-form"><input id="khoj-study-input" maxlength="120" required placeholder="Add a study task..." aria-label="Add a study task"><button type="submit">Add task</button></form><small id="khoj-study-progress">0 tasks</small><ul id="khoj-study-list"></ul><div id="khoj-study-empty">Your tasks stay saved on this device.</div></div>';
+savedCards.closest('.section').before(studySection);
+let studyTasks = [];
+try {
+  const storedStudyTasks = JSON.parse(localStorage.getItem('kh-study-tasks') || '[]');
+  if (Array.isArray(storedStudyTasks)) studyTasks = storedStudyTasks.filter(task => task && typeof task.text === 'string').slice(0, 100);
+} catch {}
+const studyInput = document.getElementById('khoj-study-input');
+const studyList = document.getElementById('khoj-study-list');
+const studyProgress = document.getElementById('khoj-study-progress');
+const studyEmpty = document.getElementById('khoj-study-empty');
+function saveStudyTasks() {
+  try { localStorage.setItem('kh-study-tasks', JSON.stringify(studyTasks)); } catch {}
+}
+function renderStudyTasks() {
+  studyList.replaceChildren();
+  studyTasks.forEach(task => {
+    const row = document.createElement('li');
+    row.className = 'khoj-study-row' + (task.done ? ' done' : '');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = Boolean(task.done);
+    checkbox.setAttribute('aria-label', 'Mark ' + task.text + ' complete');
+    checkbox.addEventListener('change', () => {
+      task.done = checkbox.checked;
+      saveStudyTasks();
+      renderStudyTasks();
+    });
+    const text = document.createElement('span');
+    text.textContent = task.text;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'khoj-study-remove';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + task.text);
+    remove.addEventListener('click', () => {
+      studyTasks = studyTasks.filter(item => item.id !== task.id);
+      saveStudyTasks();
+      renderStudyTasks();
+    });
+    row.append(checkbox, text, remove);
+    studyList.append(row);
+  });
+  const completeCount = studyTasks.filter(task => task.done).length;
+  studyProgress.textContent = studyTasks.length ? completeCount + ' of ' + studyTasks.length + ' done' : '0 tasks';
+  studyEmpty.hidden = studyTasks.length > 0;
+}
+document.getElementById('khoj-study-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = studyInput.value.trim();
+  if (!text || studyTasks.length >= 100) return;
+  studyTasks.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text, done: false });
+  saveStudyTasks();
+  studyInput.value = '';
+  renderStudyTasks();
+});
+renderStudyTasks();
