@@ -496,3 +496,33 @@ notesInput.addEventListener('input', () => {
   renderNotesCount();
 });
 renderNotesCount();
+
+
+// Match the study tools and dialogs to KHOJ's night-sky palette.
+const nightStyle = document.createElement('style');
+nightStyle.textContent = `
+#khoj-study-checklist,#khoj-quick-notes{background:#102131;border-color:#203c4e;color:#eaf5f8}
+#khoj-study-input,#khoj-quick-notes textarea{background:#0a1925;color:#edf7fb;border-color:#294657;outline-color:#68d9c5}
+#khoj-study-input::placeholder,#khoj-quick-notes textarea::placeholder{color:#8da7b2}
+.khoj-study-row{border-color:#203c4e}
+.khoj-study-row span{color:#eaf5f8}
+.khoj-study-remove{color:#8da7b2}
+#khoj-study-progress,#khoj-study-empty,#khoj-quick-notes-footer{color:#91a9b4}
+#khoj-study-form button,#khoj-add-dialog button{background:linear-gradient(135deg,#75e7d1,#48bfd2);color:#08212a}
+#khoj-focus-panel{background:radial-gradient(ellipse at 80% 0%,#23566a,#102d3d 62%,#102131);border:1px solid #2a5764;box-shadow:0 15px 42px #02091044}
+#khoj-focus-panel p,#khoj-focus-status{color:#b5ccd2}
+#khoj-focus-time{color:#8bf3dc}
+#khoj-focus-panel button{border-color:#4b727d;background:#15394a;color:#eaf5f8}
+#khoj-focus-panel button.active,#khoj-focus-panel #khoj-focus-toggle{background:#82ead6;color:#08212a;border-color:#82ead6}
+#khoj-add-backdrop{background:#020a12c9}
+#khoj-add-dialog{background:#102131;color:#edf7fb;border:1px solid #315063}
+#khoj-add-dialog h2{color:#edf7fb}
+#khoj-add-dialog p{color:#a4bac4}
+#khoj-add-dialog input,#khoj-add-category{background:#0a1925;color:#edf7fb;border-color:#294657}
+#khoj-add-dialog button.secondary{background:#183849;color:#a8eee2}
+#khoj-add-dialog button.close{background:transparent;color:#a4bac4}
+#khoj-collection-strip .khoj-chip{background:#102131;color:#b5c7cf;border-color:#294657}
+#khoj-collection-strip .khoj-chip.active{background:#173e4a;color:#8bf3dc;border-color:#398c89}
+#khoj-backup-tools button{background:#102131;color:#8bf3dc;border-color:#294657}
+`;
+document.head.appendChild(nightStyle);
